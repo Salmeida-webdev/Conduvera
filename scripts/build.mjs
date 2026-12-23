@@ -6,8 +6,13 @@ await mkdir('dist/assets',{recursive:true});
 for(const n of await readdir('web')) await copyFile('web/'+n,'dist/'+n);
 for(const n of await readdir('public/assets')) await copyFile('public/assets/'+n,'dist/assets/'+n);
 await copyFile('web/landing.css','dist/landing-v5.css');
-await copyFile('web/app.js','dist/app-v5.js');
-let html=await readFile('web/index.html','utf8'),js=await readFile('web/app.js');
+// Bundle the only local module so strict-dynamic browsers never need to
+// authorize a separate static module import.
+let format=await readFile('web/format.js','utf8');
+let app=await readFile('web/app.js','utf8');
+let entry='const {exportRows,exportPDF,readImport}=(()=>{\n'+format.replace(/\bexport (?=(?:async )?function)/g,'')+'\nreturn {exportRows,exportPDF,readImport};\n})();\n'+app.replace(/^import \{exportRows,exportPDF,readImport\} from [^\n]+\n/,'');
+await writeFile('dist/app-v5.js',entry);
+let html=await readFile('web/index.html','utf8'),js=Buffer.from(entry);
 let inline=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+digest(m[1])+"'");
 let appHash=digest(js);
 html=html.replace('src="/app-v5.js"','src="/app-v5.js" integrity="sha256-'+appHash+'" crossorigin="anonymous"');
