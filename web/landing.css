@@ -154,3 +154,8 @@
 .board-heading{display:flex;justify-content:space-between;align-items:center;font-weight:700;border-bottom:1px solid #ffffff38;padding-bottom:16px}.board-status{font-size:.8rem;color:#ffac96;border:1px solid #ffac9666;border-radius:20px;padding:4px 10px}
 .board-stage{position:relative;display:flex;gap:15px;padding:20px 0 0}.board-stage i{width:14px;height:14px;margin-top:5px;flex:none;border-radius:50%;background:#ff9d86;box-shadow:0 0 0 5px #ff9d8628}.board-stage:not(:last-child):before{content:"";position:absolute;left:6px;top:39px;bottom:-17px;border-left:1px solid #ff9d8670}.board-stage small,.board-stage b{display:block}.board-stage small{color:#e6b9bc;margin-bottom:3px}
 @media(max-width:760px){.scenario-layout{grid-template-columns:1fr}.scenario-section{padding:36px 20px}.scenario-list p{margin-left:0}}
+/* Keep the module selector and its preview within the available width. */
+.tour-switch{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tour-switch>label{min-width:0;justify-content:center}
+.tour-panel,.tour-copy,.product-preview{min-width:0}
+@media(max-width:560px){.tour-switch{grid-template-columns:repeat(2,minmax(0,1fr))}}
