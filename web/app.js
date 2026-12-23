@@ -1,4 +1,5 @@
 import {exportRows,exportPDF,readImport} from "/format.js?v=3";
+import {DEMO_PASSWORD,DEMO_ROLES,DEMO_TENANTS,demoEmail} from "../shared/demo-accounts.mjs";
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -96,8 +97,31 @@ document.addEventListener('click',e=>{
  const link=e.target.closest('.mobile-nav a');if(link)link.closest('details').open=false;
 });
 async function loginDialog(){
- overlay('Acessar plataforma','<p class="muted">Entre com as credenciais da sua empresa.</p><form class="form" id="loginForm"><label>E-mail<input class="field" type="email" name="email" autocomplete="username" required></label><label>Senha<input class="field" type="password" name="password" autocomplete="current-password" required></label><button class="btn primary">Entrar</button><p id="loginError" role="alert"></p></form>',true);
- $('#loginForm input').focus();
+ overlay('Acessar plataforma','<p class="muted">Escolha uma empresa e um perfil para preencher o acesso, ou informe suas credenciais.</p><div class="login-choices"><button type="button" class="btn secondary" id="profileMode" aria-pressed="true">Explorar por perfil</button><button type="button" class="btn secondary" id="manualMode" aria-pressed="false">Conta da empresa</button></div><div id="profileChoices"><label>Empresa<select id="loginTenant" class="field">'+DEMO_TENANTS.map(t=>'<option value="'+t.key+'">'+esc(t.name)+' · '+esc(t.segment)+'</option>').join('')+'</select></label><div id="loginRoles" class="login-roles" aria-label="Perfis de acesso"></div></div><form class="form" id="loginForm"><label>E-mail<input class="field" type="email" name="email" autocomplete="username" required></label><label>Senha<input class="field" type="password" name="password" autocomplete="current-password" required></label><button class="btn primary">Entrar</button><p id="loginError" role="alert"></p></form>',true);
+ let form=$('#loginForm'),tenant=$('#loginTenant'),roles=$('#loginRoles');
+ function clear(){form.elements.email.value='';form.elements.password.value='';$('#loginError').textContent='';}
+ function renderRoles(){
+  clear();
+  let t=DEMO_TENANTS.find(x=>x.key===tenant.value);
+  roles.innerHTML=DEMO_ROLES.map(([key,role],i)=>'<button type="button" class="btn secondary login-role" data-role="'+key+'" aria-pressed="false"><span class="avatar">'+esc(initials(t.names[i]))+'</span><span><b>'+esc(role)+'</b><small>'+esc(t.names[i])+'</small></span></button>').join('');
+ }
+ roles.onclick=e=>{
+  let b=e.target.closest('[data-role]');if(!b)return;
+  $$('.login-role',roles).forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  form.elements.email.value=demoEmail(tenant.value,b.dataset.role);
+  form.elements.password.value=DEMO_PASSWORD;$('#loginError').textContent='';
+ };
+ tenant.onchange=renderRoles;
+ function mode(profiles){
+  $('#profileChoices').hidden=!profiles;
+  $('#profileMode').setAttribute('aria-pressed',String(profiles));
+  $('#manualMode').setAttribute('aria-pressed',String(!profiles));
+  clear();if(profiles)renderRoles();else form.elements.email.focus();
+ }
+ $('#profileMode').onclick=()=>mode(true);
+ $('#manualMode').onclick=()=>mode(false);
+ renderRoles();
+ $('#profileMode').focus();
  $('#loginForm').onsubmit=async e=>{
   e.preventDefault();let f=new FormData(e.currentTarget),button=e.currentTarget.querySelector('button');button.disabled=true;
   try{
