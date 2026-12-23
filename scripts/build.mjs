@@ -9,8 +9,11 @@ await copyFile('web/landing.css','dist/landing-v5.css');
 // Bundle the only local module so strict-dynamic browsers never need to
 // authorize a separate static module import.
 let format=await readFile('web/format.js','utf8');
+let demo=await readFile('shared/demo-accounts.mjs','utf8');
 let app=await readFile('web/app.js','utf8');
-let entry='const {exportRows,exportPDF,readImport}=(()=>{\n'+format.replace(/\bexport (?=(?:async )?function)/g,'')+'\nreturn {exportRows,exportPDF,readImport};\n})();\n'+app.replace(/^import \{exportRows,exportPDF,readImport\} from [^\n]+\n/,'');
+let entry='const {exportRows,exportPDF,readImport}=(()=>{\n'+format.replace(/\bexport (?=(?:async )?function)/g,'')+'\nreturn {exportRows,exportPDF,readImport};\n})();\n'+
+  'const {DEMO_PASSWORD,DEMO_ROLES,DEMO_TENANTS,demoEmail}=(()=>{\n'+demo.replace(/\bexport /g,'')+'\nreturn {DEMO_PASSWORD,DEMO_ROLES,DEMO_TENANTS,demoEmail};\n})();\n'+
+  app.replace(/^import .* from [^\n]+\n/gm,'');
 await writeFile('dist/app-v5.js',entry);
 let html=await readFile('web/index.html','utf8'),js=Buffer.from(entry);
 let inline=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+digest(m[1])+"'");
