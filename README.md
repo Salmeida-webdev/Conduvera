@@ -33,6 +33,10 @@ O build gera a política CSP com hashes SHA-256 e integridade do módulo princip
 
 Usuários novos recebem uma senha temporária definida pelo administrador e precisam alterá-la ao entrar. Administradores podem provisionar acesso para contas legadas. Os links de documentos expiram em sete dias. O histórico registra ações relevantes.
 
+O acesso por perfil preenche as credenciais de três empresas de exploração com dados sintéticos. Essas contas são públicas e compartilhadas. Não utilize dados pessoais nelas. A API impede alteração de senhas, gestão de usuários, importação, anexos e compartilhamento de documentos nessas empresas. O acesso de uma empresa real permanece disponível pela opção Conta da empresa.
+
+Para preparar os ambientes de exploração em um D1 vazio ou existente, execute as instruções idempotentes produzidas por `node scripts/seed-demo.mjs` no banco correto antes de publicar a interface. O script preserva registros existentes. A API atualizada deve estar ativa antes de disponibilizar as contas públicas.
+
 O atendimento e a execução de campanhas internos usam regras locais. O envio real de mensagens exige integração com um provedor autorizado. A assinatura desenhada registra a manifestação no sistema e não oferece certificação digital externa. Configure um processo de recuperação de acesso e uma política de retenção antes de operar com dados sensíveis.
 
 ## Segurança
