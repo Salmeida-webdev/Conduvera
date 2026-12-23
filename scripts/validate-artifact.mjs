@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFile,access} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+let html=await readFile('dist/index.html','utf8'),js=await readFile('dist/app-v5.js');
+let hash=createHash('sha256').update(js).digest('base64');
+assert.ok(html.includes('integrity="sha256-'+hash+'"'));
+let headers=await readFile('dist/_headers','utf8');
+assert.ok(headers.includes("'strict-dynamic'")&&headers.includes("'sha256-"+hash+"'"));
+assert.ok(!headers.match(/script-src[^;]*unsafe-inline/));
+for(let f of ['dist/assets/strategy.webp','dist/format.js','dist/_redirects']) await access(f);
+console.log('Static artifacts and CSP validated.');
