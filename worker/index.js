@@ -1,5 +1,6 @@
 const KINDS = new Set(['prospect','lead','opportunity','conversation','message','campaign','template','form','automation','appointment','product','proposal','contract','goal','pipeline','task','agent','knowledge','team','attachment']);
 const ROLES = ['Proprietário','Administrador','Gestor','SDR','Vendedor','Cliente'];
+const isPublicDemo = tenantId => /^cv-demo-(aurora|vertice|nativa)$/.test(tenantId||'');
 const STAGES = ['Novo lead','Primeiro contato','Em qualificação','Qualificado','Reunião agendada','Diagnóstico realizado','Proposta enviada','Em negociação','Venda realizada','Oportunidade perdida'];
 const ALLOW = {
   'Proprietário': ['*'], 'Administrador':['*'], 'Gestor':['*'],
@@ -439,6 +440,7 @@ async function api(req,env,url) {
     let c=await one(db,'SELECT u.*,c.password_hash,c.must_change,c.platform_admin FROM credentials c JOIN users u ON u.id=c.user_id WHERE c.email=?',email);
     let ok=await verifyPassword(b.password,c?.password_hash);
     if(!c||!ok) fail('E-mail ou senha inválidos.',401);
+    if(isPublicDemo(c.tenant_id)) c.platform_admin=0;
     return sessionResponse(db,req,c,{mustChangePassword:!!c.must_change,platformAdmin:!!c.platform_admin});
   }
   if(path.startsWith('/api/share/')){
@@ -448,6 +450,14 @@ async function api(req,env,url) {
     fail('Método inválido.',405);
   }
   let u=await auth(req,db);
+  if(isPublicDemo(u.tenant_id)){
+    u.platform_admin=0;
+    if(method!=='GET'&&method!=='HEAD'&&path!=='/api/logout'){
+      if(['/api/password','/api/settings','/api/tenants','/api/share','/api/attachments','/api/import'].includes(path)||path.startsWith('/api/tenants/'))
+        fail('Esta ação exige uma conta da empresa.',403);
+      await rateLimit(db,req,'demo-write',120);
+    }
+  }
   if(path==='/api/me'&&method==='GET') return json({user:publicUser(u),tenant:await one(db,'SELECT * FROM tenants WHERE id=?',u.tenant_id),mustChangePassword:!!u.must_change,platformAdmin:!!u.platform_admin});
   if(path==='/api/password'&&method==='POST'){
     let b=await bodyOf(req),c=await one(db,'SELECT password_hash FROM credentials WHERE user_id=?',u.id);
