@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 import {randomBytes,pbkdf2Sync} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {DEMO_PASSWORD,DEMO_ROLES,DEMO_TENANTS,demoEmail} from '../shared/demo-accounts.mjs';
 import worker from '../worker/index.js';
 async function database(){
  let sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
@@ -53,4 +55,28 @@ test('autenticação, isolamento, permissões e documentos',async()=>{
  let form=await call('/records',{kind:'form',title:'Formulário',data:{questions:[{label:'Orçamento',weight:100}]}},a.cookie);
  let fs=await call('/share',{id:form.data.id},a.cookie);
  assert.equal((await call('/share/'+fs.data.token,{name:'Contato',consent:true,answers:{q0:1}})).data.grade,'A');
+});
+test('perfis públicos acessam somente seus dados e não alteram credenciais',async()=>{
+ let {db,sql}=await database();
+ let statements=JSON.parse(execFileSync(process.execPath,['scripts/seed-demo.mjs'],{encoding:'utf8',maxBuffer:4*1024*1024}));
+ for(let s of statements)sql.exec(s);
+ async function call(path,body,cookie){
+  let origin='https://test.example';
+  let r=await worker.fetch(new Request(origin+'/api'+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json',origin}),...(cookie?{cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)}),{DB:db,APP_ORIGIN:origin},{});
+  return {status:r.status,cookie:r.headers.get('set-cookie')?.split(';')[0],data:await r.json()};
+ }
+ for(let t of DEMO_TENANTS)for(let [key,role] of DEMO_ROLES){
+  let result=await call('/login',{email:demoEmail(t.key,key),password:DEMO_PASSWORD});
+  assert.equal(result.status,200);assert.equal(result.data.user.role,role);
+  assert.equal(result.data.tenant.id,'cv-demo-'+t.key);assert.equal(result.data.platformAdmin,false);
+  assert.equal(result.data.mustChangePassword,false);
+ }
+ let a=await call('/login',{email:demoEmail('aurora','proprietario'),password:DEMO_PASSWORD});
+ assert.equal((await call('/password',{currentPassword:DEMO_PASSWORD,newPassword:'new-password-12345'},a.cookie)).status,403);
+ assert.equal((await call('/settings',{createUser:true},a.cookie)).status,403);
+ assert.equal((await call('/tenants',undefined,a.cookie)).status,403);
+ let b=await call('/login',{email:demoEmail('vertice','gestor'),password:DEMO_PASSWORD});
+ assert.equal((await call('/records/'+encodeURIComponent('cv-demo-aurora:lead:0'),undefined,b.cookie)).status,404);
+ assert.equal((await call('/records/'+encodeURIComponent('a'),undefined,a.cookie)).status,404);
+ sql.close();
 });
